@@ -1,0 +1,355 @@
+METRA PROJECT FILE GUIDE
+========================
+
+Purpose
+-------
+This guide explains the project-owned files in this folder and identifies where
+user account data is stored. It intentionally does not document every file in
+node_modules/, .sites-runtime/, .wrangler/, dist/, .next/, or .vinext/:
+those are installed packages, local database/cache state, or generated build
+output, not application source code. They can be recreated from the source.
+
+IMPORTANT: USER IDs AND PASSWORDS
+---------------------------------
+The application uses Cloudflare D1, a SQLite-compatible database. In local
+development, its current data file is normally under:
+
+  .wrangler/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite
+
+In production, data is in the configured Cloudflare D1 database, not in a
+source-code file.
+
+Account/profile data is in the `members` table:
+
+  id              The user ID, for example USR-...; primary key.
+  name            User's full name.
+  email           User's email address.
+  organization    Business/department/test-centre name.
+  role            Business, Legal Metrology Officer, GATC, or Administrator.
+  requested_role  Pending LMO/GATC role request, if any.
+  district        Selected district.
+  sample          1 for demo data; 0 for a real account.
+  alert_read_at   Timestamp for the most recently read alert.
+  created_at      Account-profile creation timestamp.
+
+Login credentials are in the separate `credentials` table:
+
+  member_id, email, password_hash, salt, algorithm, iterations,
+  created_at, updated_at
+
+The actual password is NEVER stored anywhere. At registration, app/auth.ts
+generates a random salt and derives `password_hash` with PBKDF2-HMAC-SHA-256
+and 600,000 iterations. At sign-in, the submitted password is hashed again
+with the stored salt and compared in constant time. A password therefore
+cannot be read back or recovered from the database.
+
+Sessions are in the `sessions` table. It stores only a SHA-256 hash of the
+random browser session token, the member ID, and an expiry. The browser cookie
+name is `metra_session`; it is HttpOnly and lasts eight hours. Failed-login
+rate-limit data is in `auth_attempts`.
+
+The schema definitions are in db/schema.ts. The database creation migrations
+are drizzle/0000_white_psylocke.sql and drizzle/0001_short_black_bolt.sql.
+
+To view users locally without changing data:
+
+  node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute site-creator-d1 --config dist/server/wrangler.json --local --persist-to .wrangler/state --command "SELECT id, name, email, organization, role, requested_role, district, created_at FROM members ORDER BY created_at DESC"
+
+Account and login request flow
+------------------------------
+1. app/register/page.tsx renders app/auth-form.tsx in registration mode.
+2. app/auth-form.tsx POSTs the registration form to /api/auth/register.
+3. app/api/auth/register/route.ts checks origin/body and calls register() in
+   app/auth.ts.
+4. app/auth.ts inserts a Business user in `members`, hashed credentials in
+   `credentials`, then makes an opaque session in `sessions`.
+5. app/sign-in/page.tsx uses the same form in sign-in mode. Its API route calls
+   signIn() in app/auth.ts, which checks the password hash and starts a session.
+6. app/portal/page.tsx requires a valid session before it renders the portal.
+
+Public registration NEVER grants Administrator access. Every public account is
+created with the Business role. An authorized D1 operator promotes the intended
+initial administrator after registration. Existing administrators can approve
+Business users' LMO/GATC role requests from the Stakeholders screen.
+
+ROOT CONFIGURATION AND DOCUMENTATION FILES
+------------------------------------------
+.gitignore
+  Files/folders Git should not track, including dependencies and local state.
+.npmrc
+  npm/pnpm configuration.
+.openai/hosting.json
+  Hosting integration metadata; do not place secrets in it.
+DOWNLOAD-README.md
+  Download/source-package information.
+PROJECT-HANDOFF.md
+  Handoff notes, local setup, known constraints, and useful commands.
+README.md
+  Short application overview, features, validation commands, and deployment
+  direction.
+cloudflare-env.d.ts
+  Type declarations for Cloudflare Worker bindings.
+components.json
+  Shadcn component-generator configuration.
+drizzle.config.ts
+  Drizzle ORM migration-generation configuration.
+eslint.config.mjs
+  JavaScript/TypeScript lint configuration.
+next-env.d.ts
+  Framework-generated Next/Vinext TypeScript declarations.
+next.config.ts
+  Framework configuration.
+package.json
+  Project name, scripts, runtime/development dependencies, and Node version.
+pnpm-lock.yaml
+  Exact versions of installed package dependencies.
+pnpm-workspace.yaml
+  pnpm workspace configuration.
+postcss.config.mjs
+  CSS/PostCSS configuration.
+tsconfig.json
+  TypeScript compiler configuration and path aliases such as `@/`.
+tsconfig.tsbuildinfo
+  Generated TypeScript incremental-build cache; safe to regenerate.
+vite.config.ts
+  Vite/Vinext build configuration.
+
+APP ROUTES, PAGES, AND SERVER LOGIC
+-----------------------------------
+app/layout.tsx
+  Shared HTML document shell, fonts/styles, and page metadata.
+app/globals.css
+  Global CSS plus public-site, portal, certificate, print, and responsive
+  mobile styles.
+app/page.tsx
+  Public landing page at `/`; links visitors to sign in and registration.
+app/auth-form.tsx
+  Client-side registration/sign-in form UI and submission/error handling.
+app/auth.ts
+  Central authentication implementation: validation, password hashing,
+  registration, sign-in, sign-out, session cookies, session lookup, and route
+  protection. This is the most important file for account security.
+app/portal.tsx
+  Main interactive authenticated dashboard. It contains application,
+  instrument, scheduling, stakeholder, reporting, certificate, upload, and
+  inspection UI behavior.
+app/portal/page.tsx
+  Protected `/portal` wrapper. Requires a logged-in user, loads server data,
+  and supplies it to app/portal.tsx.
+app/register/page.tsx
+  `/register` route; renders the shared auth form in registration mode.
+app/sign-in/page.tsx
+  `/sign-in` route; renders the shared auth form in sign-in mode.
+app/signout-with-chatgpt/page.tsx
+  Sign-out compatibility route and redirect behavior.
+app/documentation/page.tsx
+  Protected in-app architecture/operations documentation page.
+app/verify/[token]/page.tsx
+  Protected certificate record page. It loads a certificate from its QR token,
+  checks access and stored-data integrity, and renders printable information.
+app/verify/[token]/print-controls.tsx
+  Client-side Copy Link and Print/Save PDF controls for a certificate.
+
+API ROUTES
+----------
+app/api/auth/register/route.ts
+  POST `/api/auth/register`; validates same-origin requests and creates an
+  account through app/auth.ts.
+app/api/auth/sign-in/route.ts
+  POST `/api/auth/sign-in`; authenticates an existing account and sets the
+  session cookie.
+app/api/auth/sign-out/route.ts
+  POST `/api/auth/sign-out`; invalidates the current session and clears cookie.
+app/api/portal/route.ts
+  GET returns role-filtered portal data. POST performs validated state changes:
+  applications, schedule allocation, inspection/review, certificate issuance,
+  profile updates, role approval, and alert acknowledgement.
+app/api/files/route.ts
+  Authorized PDF/JPEG/PNG upload and download endpoint. Stores file metadata
+  in D1 and the actual file bytes in the R2 bucket.
+
+DATABASE, SERVER, AND SHARED TYPES
+----------------------------------
+db/index.ts
+  Drizzle database export/setup used by tooling or examples.
+db/schema.ts
+  Source-of-truth Drizzle table definitions for members, instruments,
+  applications, certificates, attachments, activity, settings, credentials,
+  sessions, and login attempts.
+lib/server.ts
+  Server data-access/authorization helpers. It obtains D1/R2 bindings,
+  enforces admin/record access, creates users for any legacy identity path as
+  Business users, seeds labelled demo data for administrators, and gathers the
+  portal dashboard data.
+lib/types.ts
+  TypeScript domain types, allowed roles, districts, categories, statuses, and
+  date/formatting helpers.
+lib/utils.ts
+  Small shared UI utility functions, principally class-name merging.
+lib/qrcode.d.ts
+  TypeScript declaration for the QR code package.
+
+DATABASE MIGRATIONS
+-------------------
+drizzle/0000_white_psylocke.sql
+  Original D1 schema: members, instruments, applications, certificates,
+  attachments, activity, and settings.
+drizzle/0001_short_black_bolt.sql
+  Authentication schema: credentials, sessions, and auth_attempts tables.
+drizzle/meta/0000_snapshot.json
+  Drizzle schema snapshot corresponding to migration 0000.
+drizzle/meta/0001_snapshot.json
+  Drizzle schema snapshot corresponding to migration 0001.
+drizzle/meta/_journal.json
+  Drizzle migration sequence journal.
+
+docs/ARCHITECTURE.md
+  Detailed system architecture, storage, access-control, certificate, reminder,
+  export, deployment, and production-readiness documentation.
+docs/VALIDATION.md
+  Recorded validation steps and expected checks for the project.
+
+COMPONENTS
+----------
+components/ui/
+  Reusable Shadcn/Radix-style presentation components. They are generic UI
+  building blocks rather than business or account logic. Each file exports the
+  component indicated by its filename:
+
+  accordion.tsx          Expand/collapse sections.
+  alert-dialog.tsx       Confirmation/warning modal.
+  alert.tsx              Inline alert message.
+  aspect-ratio.tsx       Fixed aspect-ratio wrapper.
+  attachment.tsx         Attachment display helper.
+  avatar.tsx             Profile image/initials display.
+  badge.tsx              Small status label.
+  breadcrumb.tsx         Breadcrumb navigation.
+  bubble.tsx             Bubble/chat-like visual element.
+  button-group.tsx       Grouped buttons.
+  button.tsx             Standard button styles/variants.
+  calendar.tsx           Calendar/date picker UI.
+  card.tsx               Card layout primitives.
+  carousel.tsx           Carousel UI.
+  chart.tsx              Chart wrapper/configuration.
+  checkbox.tsx           Checkbox input.
+  collapsible.tsx        Collapsible container.
+  combobox.tsx           Searchable select input.
+  command.tsx            Command palette UI.
+  context-menu.tsx       Right-click menu.
+  dialog.tsx             Modal dialog primitives.
+  direction.tsx          Direction/layout provider.
+  drawer.tsx             Slide-up/side drawer.
+  dropdown-menu.tsx      Dropdown menu primitives.
+  empty.tsx              Empty-state panel.
+  field.tsx              Labelled form-field layout.
+  form.tsx               React Hook Form helpers.
+  hover-card.tsx         Hover-triggered card.
+  input-group.tsx        Input with adornments.
+  input-otp.tsx          One-time-password input UI.
+  input.tsx              Standard text input.
+  item.tsx               Reusable list item.
+  kbd.tsx                Keyboard shortcut label.
+  label.tsx              Form label.
+  marker.tsx             Marker indicator.
+  menubar.tsx            Application menubar.
+  message-scroller.tsx   Scrollable message area.
+  message.tsx            Message display element.
+  native-select.tsx      Browser-native select wrapper.
+  navigation-menu.tsx    Navigation-menu primitives.
+  pagination.tsx         Pagination controls.
+  popover.tsx            Floating popover.
+  progress.tsx           Progress bar.
+  radio-group.tsx        Radio buttons.
+  resizable.tsx          Resizable panel wrapper.
+  scroll-area.tsx        Styled scrolling region.
+  select.tsx             Styled select input.
+  separator.tsx          Horizontal/vertical divider.
+  sheet.tsx              Side-sheet primitives.
+  sidebar.tsx            Responsive sidebar primitives used by portal.tsx.
+  skeleton.tsx           Loading placeholder.
+  slider.tsx             Range slider.
+  sonner.tsx             Toast notification host.
+  spinner.tsx            Loading spinner.
+  switch.tsx             Toggle switch.
+  table.tsx              Table primitives.
+  tabs.tsx               Tab controls.
+  textarea.tsx           Multiline text input.
+  toggle-group.tsx       Grouped toggle controls.
+  toggle.tsx             Single toggle button.
+  tooltip.tsx            Hover tooltip.
+
+HOOKS
+-----
+hooks/use-mobile.ts
+  Browser viewport hook used to adapt UI behavior to mobile widths.
+
+SCRIPTS
+-------
+scripts/build-verified.sh
+  Build helper that verifies the build process.
+scripts/execution-profile.mjs
+  Determines runtime/build execution profile.
+scripts/install-ci.mjs
+  JavaScript CI dependency-install helper.
+scripts/install-ci.sh
+  Shell CI dependency-install helper.
+scripts/install-pnpm.sh
+  Installs/uses the required pnpm version.
+scripts/pnpm-install.mjs
+  Controlled pnpm installation helper.
+scripts/run-framework.mjs
+  Invokes the configured Vinext framework development/build command.
+scripts/sites-env.mjs
+  Loads the Sites/Cloudflare environment for local commands such as D1 access.
+scripts/sites-env.sh
+  Shell wrapper equivalent for Sites environment commands.
+
+TESTS
+-----
+tests/auth.mjs
+  Earlier authentication-related test helper/checks.
+tests/custom-auth.mjs
+  Tests registration, Business-only public registration, duplicate prevention,
+  failed sign-in, session rotation/logout, and cross-origin rejection.
+tests/loader.mjs
+  Loader used so Node can execute TypeScript route files in tests.
+tests/next.mjs
+  Framework/Next compatibility test helper.
+tests/runtime.mjs
+  In-memory D1/R2 test environment and database migration loader.
+tests/workflow.mjs
+  End-to-end workflow test for roles, application lifecycle, scheduling,
+  attachment authorization, inspection, certificate generation, and renewal.
+
+PUBLIC AND VENDOR ASSETS
+------------------------
+public/favicon.svg
+  Browser favicon.
+public/globe.svg
+  Public static globe asset.
+vendor/shadcn-tailwind-4.13.0.LICENSE.md
+  License for vendored Shadcn/Tailwind material.
+vendor/shadcn-tailwind-4.13.0.css
+  Vendored Shadcn/Tailwind reference stylesheet.
+
+EXAMPLES
+--------
+examples/d1/app/api/notes/route.ts
+  Separate example D1 notes API; not part of the Metra portal workflow.
+examples/d1/db/schema.ts
+  Separate example D1 notes-table schema; not part of the Metra portal schema.
+
+LOCAL/GENERATED FOLDERS NOT TO EDIT DIRECTLY
+--------------------------------------------
+node_modules/
+  Installed third-party JavaScript packages. Restore with pnpm install.
+.sites-runtime/
+  Tooling runtime/cache files; not application source.
+.wrangler/
+  Local Cloudflare emulator state, including the local D1 SQLite database.
+dist/
+  Production build output; regenerated by npm run build.
+.next/ and .vinext/
+  Framework-generated caches/output; regenerated by development/build tools.
+.git/
+  Git repository metadata.

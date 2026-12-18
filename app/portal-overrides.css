@@ -1,0 +1,4 @@
+/* The workspace jurisdiction card is intentionally not shown in the portal. */
+.workspace-switch {
+  display: none !important;
+}

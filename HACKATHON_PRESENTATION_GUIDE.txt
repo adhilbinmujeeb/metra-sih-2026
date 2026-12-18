@@ -1,0 +1,226 @@
+METRA HACKATHON PRESENTATION GUIDE
+==================================
+
+Project title
+-------------
+Metra — Digital Legal Metrology Verification Portal
+
+One-line pitch
+--------------
+Metra digitizes the journey of a weighing or measuring instrument from
+registration and verification request through officer allocation, field
+inspection, QR-enabled certificate generation, expiry tracking, and renewal.
+
+Problem statement
+-----------------
+Businesses use weighing and measuring instruments such as shop scales,
+weighbridges, fuel dispensers, precision balances, and capacity measures.
+Their verification process can involve paperwork, disconnected records,
+unclear inspection scheduling, difficult certificate retrieval, and missed
+renewal deadlines. This affects businesses, field officers, test centres, and
+the department that must monitor the verification workflow.
+
+Our solution
+------------
+Metra is a role-based web portal for four stakeholders:
+
+  1. Business user: registers instruments, applies for verification or
+     re-verification, uploads documents, tracks appointments, and retrieves
+     only its own certificates.
+  2. Legal Metrology Officer (LMO): performs only inspections assigned to that
+     officer and records readings, tolerance, observations, and results.
+  3. GATC: Government Approved Test Centre; has equivalent assigned-inspection
+     workflow for test-centre verification work.
+  4. Administrator: manages all records, assigns officers/GATCs, approves
+     role requests, monitors status, and exports reports.
+
+Opening script (about 45 seconds)
+---------------------------------
+"Legal Metrology protects fair trade, but verification records are often hard
+to track from application to certificate renewal. Metra provides a single,
+secure workflow for businesses, officers, GATCs, and administrators. A
+business submits an instrument verification request. An administrator assigns
+an authorized officer or GATC. The officer records field measurements and
+observations. On a successful verification, Metra generates a QR-enabled
+digital certificate and later reminds the business when renewal is due."
+
+Main features to demonstrate
+----------------------------
+1. Secure stakeholder registration
+   - A public registrant is created as a Business user.
+   - Public registration never automatically creates an administrator.
+   - A Business user can request LMO or GATC access from Settings.
+   - An Administrator approves the request in Stakeholders.
+
+2. Application and instrument registration
+   - Select "New application".
+   - Enter instrument category, serial number, manufacturer, model, capacity,
+     division, installation address, and district.
+   - Choose Initial verification or Re-verification.
+   - Attach PDF/JPG/PNG supporting documents or instrument photographs.
+
+3. Scheduling and allocation
+   - As Administrator, open an application and select Schedule inspection.
+   - Assign an approved LMO/GATC and choose a date/time.
+   - The system blocks duplicate scheduling for the same officer at the same
+     time.
+
+4. Digital field verification
+   - Sign in as the assigned officer.
+   - Open the scheduled application and start inspection.
+   - Enter nominal value, measured value, maximum permissible error, unit, and
+     observations.
+   - If measured error exceeds tolerance, the system blocks a passing result.
+   - A pass requires a future validity date. Once finalised, results are locked.
+
+5. QR-enabled certificate
+   - A successful inspection creates a certificate automatically.
+   - The certificate has a unique certificate number, a QR code, an immutable
+     stored snapshot, and a SHA-256 integrity hash.
+   - Open Certificates, select the record, then choose View & print.
+   - The Print / Save PDF option provides a printable certificate.
+
+6. Renewal tracking and dashboard
+   - Certificates that expire within 30 days are shown in portal alerts.
+   - The certificate view shows valid, expiring-soon, or expired status.
+   - Re-verify creates a new application while keeping verification history.
+   - Administrators can see all records and export filtered CSV reports.
+
+QR CODE EXPLANATION FOR JUDGES
+------------------------------
+Say this:
+
+"The QR code is not uploaded manually. It is generated automatically when an
+officer records a successful verification. It contains a unique certificate
+verification URL. A business can open the certificate in the Certificates
+screen and print it. Scanning the code with a standard phone camera opens the
+stored certificate record. The system verifies the certificate's immutable
+snapshot against its SHA-256 integrity hash before displaying it."
+
+Important current-pilot limitation to state honestly:
+
+"In this hackathon version, QR verification requires an authorized portal
+login, so certificate data remains private. A production rollout would add a
+public minimal-disclosure verification page and official government PKI/digital
+signing. The certificate is therefore clearly marked as a pilot certificate."
+
+Suggested live demonstration order (4–6 minutes)
+------------------------------------------------
+1. Show the public landing page and register/sign-in screen.
+2. Show the Business dashboard: own applications, instruments, appointment,
+   certificate alerts, and the New application form.
+3. Show Settings and request an LMO/GATC role. Explain that an Administrator
+   approves requests in Stakeholders.
+4. Switch to Administrator: show Stakeholders, the application list, and
+   schedule an inspection to an approved officer.
+5. Switch to the assigned Officer/GATC: open the appointment, enter readings
+   and observations, then record a successful result.
+6. Open the generated certificate: point out certificate number, QR code,
+   integrity status, validity date, and Print / Save PDF.
+7. Scan the QR using a phone camera or paste the URL into the certificate
+   verification dialog. Sign in when requested.
+8. Return to Administrator: show reports/CSV export and expiry alerts.
+
+Technical architecture
+----------------------
+Frontend
+  React + TypeScript responsive web application using the Vinext app router.
+
+Backend
+  Cloudflare Worker API routes implement registration, sign-in, applications,
+  scheduling, inspection results, certificate issuance, and file access.
+
+Database
+  Cloudflare D1 (SQLite-compatible) stores members, credentials, sessions,
+  instruments, applications, certificates, attachments metadata, activity,
+  and settings.
+
+File storage
+  Cloudflare R2 stores uploaded PDF/JPEG/PNG file bytes. D1 stores metadata.
+
+Security controls to mention
+----------------------------
+- Passwords are never stored as plaintext.
+- Password hashes use PBKDF2-HMAC-SHA-256 with a unique random salt and
+  600,000 iterations.
+- Browser sessions use opaque, random, HttpOnly, SameSite=Lax cookies. Only a
+  SHA-256 hash of the session token is stored in the database.
+- Failed sign-in attempts are throttled.
+- Every sensitive API action checks the signed-in role on the server.
+- Businesses receive only their own applications, instruments, certificates,
+  documents, and activity.
+- Officers/GATCs receive only applications explicitly assigned to them.
+- Only Administrators can schedule, approve stakeholder roles, and access all
+  records/reports.
+- Uploads are restricted by type, size, signature checks, and record access.
+- Certificate records contain an integrity hash and finalised inspection data
+  cannot be edited.
+
+Why this solution is useful
+---------------------------
+- Reduces manual tracking and duplicate records.
+- Makes inspection allocation visible and accountable.
+- Gives businesses a clear status and renewal path.
+- Gives officers structured digital observation entry.
+- Creates a searchable certificate repository.
+- Provides administrators a live operational overview.
+- Makes the workflow mobile-responsive for field use.
+
+What is complete in this hackathon prototype
+--------------------------------------------
+- Role-based registration and login.
+- Business, LMO, GATC, and Administrator workflow separation.
+- Instrument registration and initial/re-verification applications.
+- Document/photo attachment support.
+- Scheduling and officer/GATC allocation.
+- Measurement/tolerance validation and final inspection results.
+- QR-enabled, printable pilot certificates.
+- Certificate validity alerts, re-verification, search, and CSV exports.
+- Architecture, database, security, and deployment documentation.
+
+Future scope / production roadmap
+---------------------------------
+- Mobile app or PWA with offline inspection support, camera capture, GPS, and
+  field-device integration.
+- Public minimal-disclosure QR verification.
+- Official department digital signature/PKI and approved certificate template.
+- Verified email, password reset, production-grade distributed rate limiting,
+  monitoring, backups, and audit retention.
+- SMS/email/WhatsApp renewal notices.
+- Statutory instrument-specific test procedures and validity rules.
+- Enforcement-specific workflow, notices, and analytics.
+
+Likely judge questions and short answers
+----------------------------------------
+Q: How do you prevent a business from seeing another business's certificate?
+A: The server checks record ownership on every API request and file/certificate
+   access. Hiding a menu is not the security control; server authorization is.
+
+Q: Can anyone become an administrator by registering first?
+A: No. Every self-registered account is Business. An authorized D1 operator
+   provisions the first administrator, and only administrators can approve
+   LMO/GATC requests.
+
+Q: How is the QR code secure?
+A: It uses a random unique token and opens a stored certificate record. The
+   certificate snapshot is checked against a SHA-256 integrity hash. In this
+   pilot, access also requires authorization.
+
+Q: What happens if a measurement is outside tolerance?
+A: The system prevents a passing result. The officer must record a failure or
+   correct the entered observation/measurement data.
+
+Q: Is this an official government certificate today?
+A: No. It is an explicitly labelled hackathon/pilot certificate. Production
+   requires authorized onboarding, approved templates, statutory procedures,
+   and official digital signing.
+
+Closing script (about 20 seconds)
+---------------------------------
+"Metra turns a paper-heavy, multi-stakeholder verification process into a
+traceable digital workflow. It gives businesses visibility, gives officers a
+structured field process, gives administrators control and monitoring, and
+uses QR-enabled certificates to make records easier to retrieve and verify.
+Our next step is production readiness: mobile offline field support, public
+verification, and official digital signing."
+

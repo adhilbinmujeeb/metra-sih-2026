@@ -1,0 +1,58 @@
+// Isolated browser tests: no accounts, real audio, or provider requests.
+import {createRequire} from 'node:module';
+import {mkdtempSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+const require=createRequire(import.meta.resolve('vite'));
+const {build}=require('esbuild');
+const output=mkdtempSync(path.join(tmpdir(),'metra-voice-ui-'));
+const code=`
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import VoiceAssistant from './app/voice-application-assistant';
+import Portal from './app/portal';
+import {localExtract} from './lib/voice';
+const delay=()=>new Promise(r=>setTimeout(r,30));
+let instance,applied=null,aborted=false,calls=0;
+window.SpeechRecognition=class {start(){instance=this;}stop(){this.onend?.();}abort(){aborted=true;}};
+window.fetch=async()=>{calls++;return Response.json({fields:localExtract('Register a weighing scale serial ABC123 capacity 30 kg'),mode:'local'});};
+const root=createRoot(document.getElementById('root'));
+const assert=(condition,message)=>{if(!condition)throw new Error(message);};
+const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes(text));
+const render=()=>root.render(<VoiceAssistant onApply={fields=>{applied=fields;}}/>);
+(async()=>{
+ render();await delay();
+ button('Speak your request').click();await delay();assert(button('Stop listening'),'listening state');
+ instance.onresult({results:[[{transcript:'Register a weighing scale serial ABC123 capacity 30 kg'}]]});instance.onend();await delay();
+ assert(document.querySelector('textarea').value.includes('ABC123'),'transcript retained');assert(calls===0,'no extraction before review');assert(applied===null,'no automatic form mutation');
+ button('Extract details').click();await delay();await delay();
+ assert(document.querySelector('dl').textContent.includes('30 kg'),'extraction preview');assert(applied===null,'preview requires explicit fill');
+ button('Fill application').click();await delay();assert(applied.serial==='ABC123','fill callback receives serial');assert(!document.querySelector('dl'),'preview consumed');
+ button('Extract details').click();await delay();await delay();
+ const input=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'different request');input.dispatchEvent(new Event('input',{bubbles:true}));await delay();assert(!document.querySelector('dl'),'editing invalidates stale preview');
+ button('Speak your request').click();await delay();instance.onerror({error:'not-allowed'});instance.onend();await delay();assert(document.body.textContent.includes('denied'),'permission guidance');assert(button('Speak your request'),'retry enabled after error');
+ window.SpeechRecognition=class {start(){throw new Error('start failed');}abort(){}};
+ button('Speak your request').click();await delay();assert(document.body.textContent.includes('Could not start'),'start exception handled');assert(button('Speak your request'),'not stuck listening');
+ window.SpeechRecognition=class {start(){instance=this;}abort(){aborted=true;}};
+ button('Speak your request').click();await delay();root.unmount();assert(aborted,'microphone cleanup on close');
+ // Exercise the real application form as well as the standalone controls.
+ const portalRoot=createRoot(document.getElementById('root'));
+ const data={me:{id:'business',name:'Test Business',email:'test@example.test',organization:'Existing business',role:'Business',requested_role:null,district:'Mumbai',sample:0,alert_read_at:null,created_at:'2026-01-01'},applications:[],instruments:[],certificates:[],activity:[],attachments:[],members:[]};
+ portalRoot.render(<Portal initialData={data}/>);await delay();await delay();
+ button('New application').click();await delay();await delay();assert(document.querySelector('[aria-label="Instrument state"]'),'state selector present');assert(!document.querySelector('[aria-label="Instrument district"]'),'district selector removed');
+ const transcriptBox=document.querySelector('textarea');assert(transcriptBox,'application voice transcript available');
+ const example='Register a weighing scale. Business: Test Foods; serial number: ABC123; manufacturer: Essae; model: DS-252; capacity: 30 kg; scale interval: 5 g; address: 12 Market Road, Mumbai; state: Kerala.';
+ Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(transcriptBox,example);transcriptBox.dispatchEvent(new Event('input',{bubbles:true}));await delay();
+ window.fetch=async(url)=>{assert(url==='/api/voice-assist','no application submission');return Response.json({fields:localExtract(example),mode:'local'});};
+ button('Extract details').click();await delay();await delay();button('Fill application').click();await delay();await delay();
+ for(const [name,value] of Object.entries({organization:'Test Foods',serial:'ABC123',manufacturer:'Essae',model:'DS-252',capacity:'30 kg',division:'5 g',address:'12 Market Road, Mumbai'}))assert(document.querySelector('input[name="'+name+'"]').value===value,'application field '+name);
+ assert(document.querySelector('[aria-label="Instrument state"]').textContent.includes('Kerala'),'voice fills selected state');portalRoot.unmount();
+ document.body.dataset.result='passed';document.body.textContent='Voice UI checks passed: speech callbacks, transcript review, preview, explicit fill, stale preview clearing, denied permission, start failure, cleanup, and real application form filling.';
+})().catch(error=>{document.body.dataset.result='failed';document.body.textContent=error.stack;});
+`;
+await build({stdin:{contents:code,resolveDir:process.cwd(),loader:'tsx'},bundle:true,outfile:path.join(output,'test.js'),alias:{'@':process.cwd()},define:{'process.env.NODE_ENV':'"development"'}});
+writeFileSync(path.join(output,'index.html'),'<html><body><div id="root"></div><script src="test.js"></script></body></html>');
+const html=execFileSync('/usr/bin/google-chrome',['--headless','--no-sandbox','--disable-gpu',`--user-data-dir=${output}/profile`,'--no-first-run','--disable-background-networking','--virtual-time-budget=10000','--dump-dom',`file://${output}/index.html`],{encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']});
+if(!html.includes('data-result="passed"'))throw new Error(html);
+console.log(html.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]);

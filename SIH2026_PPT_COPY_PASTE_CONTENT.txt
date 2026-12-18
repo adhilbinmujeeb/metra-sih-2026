@@ -1,0 +1,149 @@
+SIH 2026 IDEA PPT — COPY/PASTE CONTENT
+Project: Metra — Digital Legal Metrology Verification Portal
+
+IMPORTANT
+- Replace every [BRACKETED ITEM] with your registered SIH/team information.
+- Keep the presentation to the first six slides. Delete template slide 7.
+- Paste points, not the “Slide” headings, into the matching template slide.
+
+
+SLIDE 1 — TITLE PAGE
+
+SMART INDIA HACKATHON 2026
+
+Problem Statement ID: 26036
+Problem Statement Title: [Paste the exact official SIH problem-statement title for ID 26036]
+Theme: Smart Automation / Digital Governance [replace with exact portal theme, if different]
+PS Category: Software
+Team ID: [YOUR TEAM ID]
+Team Name: [YOUR REGISTERED TEAM NAME]
+
+Project Title: Metra — Digital Legal Metrology Verification Portal
+Tagline: From instrument registration to trusted renewal, in one digital workflow.
+
+
+SLIDE 2 — IDEA TITLE / PROPOSED SOLUTION
+
+Metra: A role-based digital platform for Legal Metrology instrument verification
+
+The problem
+- Verification of weighing and measuring instruments often relies on paper records and disconnected processes.
+- Businesses have limited visibility of application status, inspection schedules, certificates, and renewals.
+- Officers and approved test centres need a structured way to record field observations and tolerance results.
+- Departments need traceable allocation, monitoring, and reporting.
+
+Our solution
+- A single portal covering registration, verification application, officer/GATC allocation, field inspection, certificate generation, and renewal tracking.
+- Supports shop scales, weighbridges, fuel dispensers, precision balances, and capacity measures.
+- Provides separate, secure workspaces for Business users, Legal Metrology Officers, GATCs, and Administrators.
+
+What makes Metra innovative
+- QR-enabled digital pilot certificates linked to an immutable verification snapshot.
+- Automated tolerance validation: a passing result is blocked when measured error exceeds the allowed limit.
+- Complete lifecycle visibility: Pending → Scheduled → Under Review → Verified / Rejected.
+- Renewal alerts and re-verification history reduce missed compliance deadlines.
+
+
+SLIDE 3 — TECHNICAL APPROACH
+
+User workflow
+
+Business registers instrument and submits application
+        ↓
+Administrator reviews and assigns approved LMO / GATC with date and time
+        ↓
+Field officer records readings, tolerance, observations, and validity date
+        ↓
+System validates result and issues QR-enabled pilot certificate for successful verification
+        ↓
+Business retrieves certificate; portal tracks expiry and re-verification
+
+Key modules
+- Instrument registry and initial/re-verification applications
+- Secure role approval and access control
+- Scheduling and assignment with duplicate-appointment prevention
+- Digital inspection form with measurement and tolerance checks
+- QR certificate, print/PDF support, integrity verification, and CSV reports
+- In-app expiry alerts and renewal history
+
+Technology stack
+- Frontend: React 19, TypeScript, responsive UI
+- Backend: Cloudflare Worker API routes
+- Database: Cloudflare D1 (SQLite-compatible)
+- File storage: Cloudflare R2 for PDF/JPG/PNG attachments
+- Security: PBKDF2-HMAC-SHA-256 password hashing, HttpOnly sessions, role-based server authorization, SHA-256 certificate integrity hash
+
+
+SLIDE 4 — FEASIBILITY AND VIABILITY
+
+Why it is feasible
+- Working web prototype already demonstrates the complete verification lifecycle.
+- Uses cloud-native, scalable components: Worker API, D1 database, and R2 object storage.
+- Responsive interface supports desktop and field/mobile browser use.
+- Modular workflow can be extended state-wise and instrument-category-wise.
+
+Potential challenge                     Mitigation
+- Unauthorized access to records        Server-side role and ownership checks on every sensitive action
+- Incorrect field measurement entry     Mandatory fields and automatic tolerance validation
+- Duplicate officer scheduling           Conflict check before saving the appointment
+- Certificate data tampering             Immutable stored snapshot with SHA-256 integrity validation
+- Missed certificate renewal             Expiring-soon and expired in-app alerts; re-verification history
+- Poor network in field locations        Future PWA/offline capture with queued synchronization
+
+Pilot-to-production roadmap
+- Onboard authorised officers, GATCs, and department administrators.
+- Add statutory, instrument-specific test procedures and validity rules.
+- Enable official government PKI/digital signing and approved certificate formats.
+- Add public minimal-disclosure QR verification, SMS/email/WhatsApp alerts, monitoring, and backups.
+
+
+SLIDE 5 — IMPACT AND BENEFITS
+
+For businesses
+- One place to submit applications, upload documents, view inspection status, download certificates, and receive renewal alerts.
+- Less paperwork, fewer visits for status updates, and clearer compliance tracking.
+
+For officers and GATCs
+- Assigned inspections only; structured readings, observations, and tolerance calculations.
+- Faster, consistent field recording with a complete digital trail.
+
+For the department
+- Central dashboard for applications, stakeholder approvals, scheduling, certificates, and CSV reporting.
+- Better accountability through allocation records, activity history, and controlled finalisation.
+
+Wider public impact
+- Supports fair trade by improving traceability of instruments used in commerce.
+- Reduces paper handling and duplicate data entry.
+- Creates a foundation for data-driven compliance planning and proactive renewal management.
+
+Expected outcome
+- A transparent, secure, end-to-end digital verification journey from application to renewal.
+
+
+SLIDE 6 — RESEARCH AND REFERENCES
+
+Domain and user research
+- Legal Metrology verification lifecycle: instrument registration, verification/re-verification, inspection, certificate validity, and renewal.
+- Stakeholder analysis: Business owner, Legal Metrology Officer, Government Approved Test Centre (GATC), and Administrator.
+- Instrument use cases considered: electronic scales, industrial scales, weighbridges, fuel dispensers, precision balances, and capacity measures.
+
+Technical and security references
+- OWASP Password Storage Cheat Sheet — password hashing and secure credential-storage practices:
+  https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+- OWASP Top 10 — application-security risks and controls:
+  https://owasp.org/www-project-top-ten/
+- Cloudflare D1 documentation — serverless SQLite database:
+  https://developers.cloudflare.com/d1/
+- Cloudflare R2 documentation — object storage for application attachments:
+  https://developers.cloudflare.com/r2/
+- QR Code standard / library reference used for certificate QR generation:
+  https://www.npmjs.com/package/qrcode
+
+Prototype note
+- Metra is a hackathon pilot. Its certificates are clearly labelled “PILOT CERTIFICATE” and are not official government-signed certificates.
+
+
+OPTIONAL 30-SECOND OPENING SCRIPT
+
+“Legal Metrology protects fair trade, but the verification journey of weighing and measuring instruments can be difficult to track. Metra creates one secure digital workflow for businesses, officers, GATCs, and administrators. A business applies for verification, an administrator assigns an authorised inspector, the inspector records field readings, and the system generates a QR-enabled pilot certificate after successful validation. Metra then keeps the renewal journey visible through expiry alerts and re-verification history.”
+

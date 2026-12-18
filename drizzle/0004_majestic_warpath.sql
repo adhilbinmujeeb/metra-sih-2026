@@ -1,0 +1,1 @@
+ALTER TABLE `instruments` ADD `state` text DEFAULT 'Maharashtra' NOT NULL;

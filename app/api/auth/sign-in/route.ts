@@ -1,0 +1,3 @@
+import { AuthError, authJson, checkAuthOrigin, safeReturnTo, signIn } from "@/app/auth";
+export const dynamic="force-dynamic";
+export async function POST(request:Request){try{checkAuthOrigin(request);const result=await signIn(request,await authJson(request));return Response.json({ok:true,return_to:safeReturnTo(new URL(request.url).searchParams.get("return_to"))},{headers:{"Set-Cookie":result.cookie,"Cache-Control":"no-store"}});}catch(error){const status=error instanceof AuthError?error.status:503;const message=error instanceof AuthError?error.message:"The account service is temporarily unavailable. Please try again.";return Response.json({error:message},{status,headers:{"Cache-Control":"no-store"}});}}
